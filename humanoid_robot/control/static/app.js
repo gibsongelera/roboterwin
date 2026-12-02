@@ -158,12 +158,23 @@
 
   // Video: only streams while switched on, to save Wi-Fi bandwidth and battery
   var videoOn = false;
+  var videoPoll = null;
   function setVideo(on) {
     videoOn = on;
     var img = $("video");
+    clearInterval(videoPoll);
+    videoPoll = null;
     if (on) {
       img.src = "/stream.mjpg?t=" + Date.now();
-      $("video-off").textContent = "Connecting to camera...";
+      $("video-off").textContent = "Connecting to camera... (can take up to 15 seconds)";
+      // Some phone browsers never fire "load" for a live MJPEG stream: watch for the first picture instead
+      videoPoll = setInterval(function () {
+        if (videoOn && img.naturalWidth > 0) {
+          $("video-off").classList.add("hidden");
+          clearInterval(videoPoll);
+          videoPoll = null;
+        }
+      }, 300);
     } else {
       img.removeAttribute("src");
       $("video-off").textContent = 'Video is off. Tap "Start video".';
@@ -174,8 +185,14 @@
   $("video").addEventListener("load", function () { $("video-off").classList.add("hidden"); });
   $("video").addEventListener("error", function () {
     if (!videoOn) return;
+    clearInterval(videoPoll);
+    videoPoll = null;
     $("video-off").classList.remove("hidden");
     $("video-off").textContent = "Camera offline" + (lastStatus ? ": " + lastStatus.camera.message : "");
+    // the reason is updated on the robot when the camera fails: fetch the fresh message
+    fetch("/api/status").then(function (r) { return r.json(); }).then(function (s) {
+      if (videoOn && s.camera) $("video-off").textContent = "Camera offline: " + s.camera.message;
+    }).catch(function () {});
   });
   $("video-toggle").addEventListener("click", function () { setVideo(!videoOn); });
 

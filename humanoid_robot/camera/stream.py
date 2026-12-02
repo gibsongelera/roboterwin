@@ -1,6 +1,10 @@
 """Raspberry Pi camera -> MJPEG stream for the phone dashboard.
 
 Uses picamera2 with the Pi's hardware MJPEG encoder (light on the Pi 3 CPU).
+If the hardware encoder gives no picture, it falls back to the software JPEG
+encoder (simplejpeg) and remembers that choice. If neither gives a picture,
+the camera is detected over I2C but its picture lanes are not connected
+(loose ribbon cable), and the phone is told so instead of waiting forever.
 The camera only runs while someone is watching, and stops 10 seconds after
 the last viewer leaves, to save power and keep the Pi cool.
 """
@@ -12,6 +16,9 @@ import threading
 log = logging.getLogger(__name__)
 
 IDLE_STOP_S = 10.0
+FIRST_FRAME_TIMEOUT_S = 6.0
+NO_PICTURE_MSG = ("camera is detected but sends no picture - power off, then reseat the ribbon "
+                  "cable at both ends (and the small lens connector on the camera board)")
 
 
 class FrameBuffer(io.BufferedIOBase):
@@ -49,6 +56,9 @@ class Camera:
         self.buffer = FrameBuffer()
         self.available = False
         self.message = "not checked"
+        self.model = "camera"
+        self.encoder = None          # "hardware" or "software" once streaming worked
+        self._prefer_software = False
         self._lock = threading.Lock()
         self._viewers = 0
         self._cam = None
@@ -65,7 +75,8 @@ class Camera:
                 from picamera2 import Picamera2
                 cameras = Picamera2.global_camera_info()
                 if cameras:
-                    self.available, self.message = True, cameras[0].get("Model", "camera")
+                    self.model = cameras[0].get("Model", "camera")
+                    self.available, self.message = True, self.model
                 else:
                     self.available, self.message = False, "no camera detected (check ribbon cable)"
             except Exception as exc:  # noqa: BLE001
@@ -90,6 +101,7 @@ class Camera:
                     self._start()
                 except Exception as exc:  # noqa: BLE001
                     log.error("Camera start failed: %s", exc)
+                    self.message = str(exc)
                     self._viewers -= 1
                     self._close()
                     return False
@@ -109,23 +121,50 @@ class Camera:
             if self._viewers == 0:
                 self._close()
 
+    @staticmethod
+    def _make_encoder(kind):
+        if kind == "hardware":
+            from picamera2.encoders import MJPEGEncoder
+            return MJPEGEncoder()
+        from picamera2.encoders import JpegEncoder
+        return JpegEncoder(q=70)
+
     def _start(self):
+        """Start streaming; returns only once the first JPEG has arrived (else raises)."""
         from picamera2 import Picamera2
         from picamera2.outputs import FileOutput
-        cam = Picamera2()
-        self._cam = cam
-        config = cam.create_video_configuration(
-            main={"size": (int(self.cfg["width"]), int(self.cfg["height"]))},
-            controls={"FrameRate": float(self.cfg["fps"])})
-        cam.configure(config)
-        try:
-            from picamera2.encoders import MJPEGEncoder
-            encoder = MJPEGEncoder()
-        except ImportError:  # older picamera2: software JPEG
-            from picamera2.encoders import JpegEncoder
-            encoder = JpegEncoder(q=70)
-        cam.start_recording(encoder, FileOutput(self.buffer))
-        log.info("Camera streaming started")
+        kinds = ["software"] if self._prefer_software else ["hardware", "software"]
+        for kind in kinds:
+            try:
+                encoder = self._make_encoder(kind)
+            except Exception as exc:  # noqa: BLE001  (e.g. missing hardware encoder module)
+                log.warning("Camera: %s JPEG encoder not available: %s", kind, exc)
+                continue
+            cam = Picamera2()
+            self._cam = cam
+            config = cam.create_video_configuration(
+                main={"size": (int(self.cfg["width"]), int(self.cfg["height"]))},
+                controls={"FrameRate": float(self.cfg["fps"])})
+            cam.configure(config)
+            start_id = self.buffer.frame_id
+            try:
+                cam.start_recording(encoder, FileOutput(self.buffer))
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Camera: could not start the %s JPEG encoder: %s", kind, exc)
+                self._close()
+                continue
+            frame, _ = self.buffer.wait_frame(start_id, FIRST_FRAME_TIMEOUT_S)
+            if frame is not None:
+                self.encoder = kind
+                self.message = "%s (%s JPEG)" % (self.model, kind)
+                if kind == "software":
+                    self._prefer_software = True
+                log.info("Camera streaming started (%s JPEG encoder, first frame %d bytes)", kind, len(frame))
+                return
+            log.warning("Camera: no picture from the %s JPEG encoder within %.0f s", kind,
+                        FIRST_FRAME_TIMEOUT_S)
+            self._close()
+        raise RuntimeError(NO_PICTURE_MSG)
 
     def _close(self):
         if self._cam is None:
