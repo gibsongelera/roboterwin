@@ -131,7 +131,10 @@ nmcli connection add type wifi ifname wlan0 con-name "$HOTSPOT" autoconnect yes 
   802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
   ipv4.method shared ipv4.addresses 10.42.0.1/24 ipv6.method disabled \
   wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp \
+  wifi-sec.pmf disable \
   wifi-sec.psk "$PSK" connection.autoconnect-priority 100 >/dev/null
+# (PMF must be off: the Pi 3 Wi-Fi chip cannot start an access point with PMF enabled -
+#  activation fails with "802.1X supplicant took too long to authenticate".)
 sync
 
 cat <<EOF
