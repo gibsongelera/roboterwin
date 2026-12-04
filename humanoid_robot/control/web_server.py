@@ -62,6 +62,10 @@ def handle_command(robot, client_id, msg):
             return "Unknown mode"
     elif kind == "head":
         robot.set_head(_num(msg.get("pos")))
+    elif kind == "arm":
+        limits = {"lift": (-90.0, 90.0), "bend": (-90.0, 90.0), "grip": (0.0, 100.0)}
+        return robot.set_arm(str(msg.get("side")), **{
+            key: _num(msg[key], None, *limits[key]) for key in limits if key in msg})
     elif kind == "gesture":
         return robot.gesture(str(msg.get("name", "")))
     elif kind == "say":
@@ -145,10 +149,16 @@ async def stream_handler(request):
     try:
         await response.prepare(request)
         last_id = -1
+        empty_s = 0
         while True:
             frame, last_id = await loop.run_in_executor(None, camera.buffer.wait_frame, last_id, 1.0)
             if frame is None:
+                empty_s += 1
+                if empty_s >= 10:   # picture stopped: end the stream so the phone shows an error
+                    log.warning("Camera stream stalled (no frame for 10 s); closing it")
+                    break
                 continue
+            empty_s = 0
             await response.write(b"--FRAME\r\nContent-Type: image/jpeg\r\nContent-Length: "
                                  + str(len(frame)).encode() + b"\r\n\r\n" + frame + b"\r\n")
     except (ConnectionResetError, asyncio.CancelledError):

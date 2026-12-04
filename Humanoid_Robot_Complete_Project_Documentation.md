@@ -35,7 +35,7 @@ The main priority is **emergency detection and alerts**, followed by walking and
 | 1 | Walking forward/backward | Coordinated leg-servo sequences for walking. | 6 × MG996R, PCA9685 | Needs gait design, alignment and stability tests. |
 | 2 | Turn left/right | Change walking direction through controlled leg movement. | MG996R, PCA9685 | Requires calibrated turning gait. |
 | 3 | Head movement | Move the head as part of the robot's interaction. | MG90S, PCA9685 | Exact axis depends on the mounting design. |
-| 4 | Arm gestures | Make simple arm motions/signals. | MG90S, PCA9685 | Limited by 3 small servos shared across head/arms. |
+| 4 | Arm gestures, pick up small objects | Lift and bend each arm, open and close each hand. | 2 × MG90S, 4 × SG90, PCA9685 | Objects up to 30 mm wide and about 50 g, from table height (the hands do not reach the floor). |
 | 5 | Obstacle detection | Estimate distance to objects in front of the robot. | HC-SR04 | ECHO signal needs safe 3.3 V interfacing. |
 | 6 | Obstacle avoidance | Stop or turn when an obstacle is detected. | HC-SR04, servos | Behavior requires programming and testing. |
 | 7 | Smoke/gas indication | Detect environmental changes associated with smoke/combustible gas. | MQ-2, MCP3008 | Requires calibration; not a certified safety alarm. |
@@ -49,7 +49,7 @@ The main priority is **emergency detection and alerts**, followed by walking and
 | 15 | Robot status indicators | Show normal, warning and danger states. | Green/yellow/red LEDs | LED patterns configurable. |
 | 16 | Guide robot *(future)* | Provide guided movement or directions. | Camera, sensor/software upgrades | Requires robust localization/navigation. |
 | 17 | Waste recognition *(future)* | Identify waste through computer vision. | Camera, vision model | Requires training/testing. |
-| 18 | Waste collection *(future)* | Physically pick up detected items. | **Additional gripper/mechanism required** | Not possible with current listed parts alone. |
+| 18 | Waste collection *(future)* | Physically pick up detected items. | 4 × SG90 grippers (see 4), camera | Small items only; picking from the floor needs longer arms. |
 | 19 | Optional phone controller | Manual controls for forward, backward, left, right, stop, and emergency stop; robot can operate autonomously without phone. | Phone, local web interface or Bluetooth control app | Manual mode must have priority and safe stop handling. |
 | 20 | Live video on phone | Display a low-latency view from the robot camera inside a phone dashboard. | 5 MP Pi camera, Raspberry Pi Wi-Fi | Use local Wi-Fi/hotspot for video, not Bluetooth; no internet required. |
 | 21 | Startup voice greeting | Speak a welcome/status message automatically after boot and audio initialization. | MAX98357A, 4 Ω 3 W speaker | Plays after successful boot, not immediately at electrical power-on. |
@@ -96,7 +96,8 @@ The greeting may use a locally stored audio file or offline text-to-speech. A `s
 | # | Material | Quantity | Purpose | On hand? |
 |---|---|---:|---|---|
 | 9 | MG996R servo motor | 6 | Main leg/joint actuators | ☐ |
-| 10 | MG90S servo motor | 3 | Head and arm motions | ☐ |
+| 10 | MG90S servo motor | 3 | Head and shoulders | ☐ |
+| 10a | SG90 servo motor | 4 | Elbows and hands | ☐ |
 | 11 | Metal servo U-brackets | 6–8 | Support movable joints | ☐ |
 | 12 | Servo horns/hubs | 1 set | Attach mechanical parts | ☐ |
 | 13 | Screws, nuts and bolts | 1 set | Assembly and fasteners | ☐ |
@@ -145,7 +146,7 @@ The greeting may use a locally stored audio file or offline text-to-speech. A `s
 | 41 | Heat-shrink tubing | 1 set | Insulation | ☐ |
 | 42 | Cable ties | 1 set | Cable organization | ☐ |
 
-**Planned total servo count: 9 (6 MG996R + 3 MG90S).** Quantities for mounting hardware, wiring, LEDs and controls should be confirmed against the final physical layout.
+**Planned total servo count: 13 (6 MG996R + 3 MG90S + 4 SG90).** Quantities for mounting hardware, wiring, LEDs and controls should be confirmed against the final physical layout.
 
 ---
 
@@ -167,7 +168,7 @@ The greeting may use a locally stored audio file or offline text-to-speech. A `s
        |        |        |           control signals
     Sensors   Camera   Audio                 |
        |               amplifier      6 x MG996R +
-       |                   |           3 x MG90S
+       |                   |        3 x MG90S + 4 x SG90
    HC-SR04,            Speaker
    DHT22, MQ-2
    (MQ-2 -> MCP3008)
@@ -269,7 +270,7 @@ humanoid_robot/
 | Robot type | Walking humanoid emergency-assistance prototype |
 | Main controller | Raspberry Pi 3 Model B+ |
 | Servo driver | PCA9685, 16-channel |
-| Servo motors | 9 total (6 MG996R + 3 MG90S) |
+| Servo motors | 13 total (6 MG996R + 3 MG90S + 4 SG90) |
 | Core sensors | HC-SR04, MQ-2, DHT22 |
 | Camera | Raspberry Pi 5 MP |
 | Audio | MAX98357A + 4 Ω 3 W speaker |

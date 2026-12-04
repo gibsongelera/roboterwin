@@ -130,11 +130,19 @@ Match them to the GND / V+ / PWM labels printed on your PCA9685 board.
 | 4 | L_KNEE | MG996R | Left leg |
 | 5 | L_ANKLE (roll) | MG996R | Left leg |
 | 6 | HEAD | MG90S | |
-| 7 | R_ARM | MG90S | |
-| 8 | L_ARM | MG90S | |
-| 9–15 | — | — | Spare |
+| 7 | R_ARM | MG90S | Right shoulder (lift) |
+| 8 | L_ARM | MG90S | Left shoulder (lift) |
+| 9 | R_ELBOW | SG90 | Right elbow (bend) |
+| 10 | L_ELBOW | SG90 | Left elbow (bend) |
+| 11 | R_GRIP | SG90 | Right hand (open / close) |
+| 12 | L_GRIP | SG90 | Left hand (open / close) |
+| 13–15 | — | — | Spare |
 
-Label each servo cable with its channel number before you plug it in.
+Label each servo cable with its channel number before you plug it in. The elbow and hand cables need
+15–30 cm servo extension leads. They enter the body through the side vents; leave a loose loop of about
+40 mm behind the elbow and another at the shoulder so the arms can move freely.
+
+The SG90 is rated 4.8–6 V, so the 6 V servo rail is its upper limit: set the servo buck to **6.0 V, never more**.
 
 ---
 
@@ -155,7 +163,7 @@ Do these one at a time, with **all power off**. After each part, check it with t
 
  6V SERVO RAIL ══dark red══►  V+  ┐ screw terminal
  GND bus      ══black═════►  GND ┘  (12–14 AWG)
-                              CH0…CH8 ──► 9 servos (see section 2)
+                              CH0…CH12 ──► 13 servos (see section 2)
 ```
 
 1. Connect **VCC** to pin 1 (3V3). This is logic power only.
@@ -379,7 +387,7 @@ Follow [power_diagram.svg](power_diagram.svg). Build this with the pack **discon
                                      │
                     charger port ────┘ (+ after the fuse, − to BMS P−)
 
- BAT+ bus ─┬─► (a) SERVO E-STOP ─► 6 V buck ─► 1000 µF ─► servo distribution ─► PCA9685 V+ ─► 9 servos
+ BAT+ bus ─┬─► (a) SERVO E-STOP ─► 6 V buck ─► 1000 µF ─► servo distribution ─► PCA9685 V+ ─► 13 servos
            ├─► (b) 5.1 V buck ─► 470 µF ─► Pi pins 2/4 + 5V RAIL (HC-SR04, MQ-2, MAX98357A, buzzer)
            └─► (c) 100 kΩ / 22 kΩ + 100 nF ─► MCP3008 CH1
 
@@ -402,7 +410,7 @@ Follow [power_diagram.svg](power_diagram.svg). Build this with the pack **discon
 
 ### 4.3 Branch (a): servos
 
-**BAT+ → SERVO E-STOP → 6 V buck IN → 1000 µF → servo distribution board → PCA9685 V+ → 9 servos**
+**BAT+ → SERVO E-STOP → 6 V buck IN → 1000 µF → servo distribution board → PCA9685 V+ → 13 servos**
 
 * **SERVO E-STOP (cuts servo power only, the robot will go limp/fall).** Use a latching mushroom switch
 rated ≥ 10 A DC. It sits on the **input** side of the 6 V buck. At 14.8 V it carries only about 7 A at peak,
@@ -411,6 +419,7 @@ instead of about 15 A on the 6 V side, so a normal 10 A E-stop is enough. The Pi
 * **1000 µF** electrolytic capacitor (≥ 10 V, + to 6 V) across the output, close to the servos.
 * **Servo distribution board**, then the **PCA9685 V+ / GND** screw terminal.
 * The 6 × MG996R can pull about 15 A together at stall, so keep these wires short and use 12–14 AWG.
+The 4 × SG90 add up to about 2.6 A if all four stall (published stall current 0.3–0.65 A each).
 If your PCA9685 board has thin V+ traces, take the servos' red and brown wires from the distribution board
 and plug only the orange signal wires into the PCA9685.
 * Before releasing the SERVO E-STOP, support the robot. The servos jump to their last commanded position.
