@@ -41,6 +41,9 @@ SYSTEM_COMMANDS = {
     "maintenance": ["/usr/local/sbin/robot-maintenance", "--yes"],
     "protect": ["/usr/local/sbin/robot-protect", "--yes"],
 }
+# Phone controls for each arm -> (joint, lowest, highest) in degrees from the home pose.
+ARM_CONTROLS = {"lift": ("ARM", -20.0, 80.0), "bend": ("ELBOW", 0.0, 85.0)}
+GRIP_OPEN, GRIP_CLOSED = 35.0, -35.0      # the hand is half open in the home pose
 CHECK_LABELS = {
     "audio": "Speaker", "servos": "Servo controller", "distance": "Distance sensor",
     "climate": "Temperature sensor", "gas": "Gas sensor", "battery": "Battery monitor",
@@ -335,6 +338,33 @@ class Robot:
     def set_head(self, position):
         self.motion.set_head(float(position))
 
+    def set_arm(self, side, lift=None, bend=None, grip=None):
+        """Move one arm ("L" or "R"). lift and bend in degrees, grip 0 (open) .. 100 (closed).
+        Values left out keep their position."""
+        if side not in ("L", "R"):
+            return "Unknown arm"
+        if self.safety.estopped:
+            return "Emergency stop is on"
+        target = {}
+        for value, key in ((lift, "lift"), (bend, "bend")):
+            if value is not None:
+                joint, low, high = ARM_CONTROLS[key]
+                target["%s_%s" % (side, joint)] = max(low, min(high, float(value)))
+        if grip is not None:
+            share = max(0.0, min(100.0, float(grip))) / 100.0
+            target[side + "_GRIP"] = GRIP_OPEN + (GRIP_CLOSED - GRIP_OPEN) * share
+        if not self.motion.set_manual(target):
+            return "Emergency stop is on"
+        return None
+
+    def arms(self):
+        """Wanted arm positions in phone units, so every phone shows the same sliders."""
+        offsets = self.motion.manual()
+        return {side: {"lift": round(offsets.get(side + "_ARM", 0.0)),
+                       "bend": round(offsets.get(side + "_ELBOW", 0.0)),
+                       "grip": round(100 * (GRIP_OPEN - offsets.get(side + "_GRIP", 0.0)) / (GRIP_OPEN - GRIP_CLOSED))}
+                for side in ("L", "R")}
+
     def gesture(self, name):
         if self.safety.estopped:
             return "Emergency stop is on"
@@ -368,6 +398,7 @@ class Robot:
         return None
 
     def servos_power(self, on):
+        self.motion.clear_manual()        # both buttons end with the arms in the home pose
         if on:
             if not self.servos.enable():
                 return "Servo controller not available"
@@ -494,6 +525,7 @@ class Robot:
             "speech": {"last": self.speech.last_spoken, "speaking": self.speech.speaking},
             "servos": {"available": self.servos.available, "enabled": self.servos.enabled,
                        "angles": self.servos.angles()},
+            "arms": self.arms(),
             "events": list(self.events),
             "uptime_s": int(now - self.started),
         }

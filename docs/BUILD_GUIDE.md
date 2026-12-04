@@ -1,6 +1,6 @@
 # Humanoid Robot: Step-by-Step Build Guide
 
-**Raspberry Pi 3 Model B / B+, PCA9685, 6 × MG996R, 3 × MG90S, HC-SR04, MQ-2 + MCP3008, DHT22, Pi camera, MAX98357A**
+**Raspberry Pi 3 Model B / B+, PCA9685, 6 × MG996R, 3 × MG90S, 4 × SG90, HC-SR04, MQ-2 + MCP3008, DHT22, Pi camera, MAX98357A**
 
 This guide takes you from a box of parts to a walking robot that you control with a phone joystick. Follow the steps in order. Each step ends with a check, and you should not continue until the check passes.
 
@@ -23,7 +23,7 @@ This guide takes you from a box of parts to a walking robot that you control wit
   Phone (Wi-Fi "Humanoid-Robot")  --->  http://10.42.0.1  joystick + live video
                                          |
   Raspberry Pi 3B -- main.py (starts automatically at boot)
-     |-- PCA9685 (I2C) ----> 6 leg servos + head + 2 arms
+     |-- PCA9685 (I2C) ----> 6 leg servos + head + 2 arms (shoulder, elbow, hand)
      |-- HC-SR04 ----------> obstacle distance
      |-- MCP3008 (SPI) ----> MQ-2 smoke/gas + battery voltage
      |-- DHT22 ------------> temperature / humidity
@@ -81,7 +81,7 @@ The main parts are in section 3 of the project documentation (`Humanoid_Robot_Co
 
 - **Hip and knee** servos rotate around the left-right axis (pitch).
 - **Ankle** servos rotate around the front-back axis (roll). Tilting both ankles moves the body's weight over one foot so the other foot can lift.
-- **Head** (MG90S) turns left and right. **Arms** (MG90S) swing forward and up.
+- **Head** (MG90S) turns left and right. Each **arm** lifts at the shoulder (MG90S), bends at the elbow (SG90) and has a hand that opens and closes (SG90). The printed parts and their assembly are in [robot_3d/README.md](../robot_3d/README.md).
 - Keep leg segments short (6–8 cm) and the robot light (under ~1.5 kg). MG996R servos give about 10 kg·cm at 6 V, so long legs or a heavy body will make them stall.
 - Make the feet wide and flat with the anti-slip rubber underneath. Wider feet make a more stable walk.
 
@@ -91,7 +91,7 @@ If you fit the horns at a random angle, the robot cannot stand straight. Do this
 
 1. Finish Steps 3–6 first (wiring + software), with the servos plugged into the PCA9685 but **not yet** fixed to the brackets.
 2. Power on. At startup the program moves **every servo to 90°** (the home pose).
-3. While the servos hold 90°, fit each horn so that its joint is **straight**: legs straight down, feet flat, head facing forward, arms hanging down.
+3. While the servos hold 90°, fit each horn so that its joint is **straight**: legs straight down, feet flat, head facing forward, arms hanging straight down, hands **half open** (fingertips about 16 mm apart).
 4. Small errors are fixed later with **Trim** on the Settings page (Step 8).
 
 ---
@@ -212,8 +212,10 @@ Open **http://10.42.0.1/settings** with the robot on its stand.
    | R_ANKLE / L_ANKLE | tilt the body to the **robot's right** (both ankles the same way) |
    | HEAD | turn the head to the **robot's left** |
    | R_ARM / L_ARM | **raise** that arm forward |
+   | R_ELBOW / L_ELBOW | **bend** that forearm forward / up |
+   | R_GRIP / L_GRIP | **open** that hand |
 
-   If a joint moves the wrong way, tick **Invert** for it.
+   If a joint moves the wrong way, tick **Invert** for it. Min and Max swap sides by themselves.
 2. **Trim.** Move each Trim slider until the joint is perfectly straight in the home pose.
 3. **Limits.** If a joint hits the frame before its end, reduce **Max** or raise **Min** so the servo can never stall against the frame. A stalled servo gets hot and draws a lot of current.
 4. Press **Save permanently**. While SD card protection is still off, this writes to the SD card. The message must say **Settings saved permanently**.
@@ -276,6 +278,7 @@ How this works, and how to make changes later, is explained in [SD_CARD_PROTECTI
 | **EMERGENCY STOP** | Freezes the robot in place. It stays stopped until you press **Release emergency stop** (or hold **MODE** for 2 s). |
 | **Mode** | **Monitor**: stands still and watches the sensors. **Manual**: phone driving. **Auto patrol**: walks and turns away from obstacles. Using the joystick always switches to Manual. |
 | **Head** slider / **Gestures** | Turn the head; wave, raise arms, look around |
+| **Arms and hands** | Lift, bend and grip for each arm. **Hold Close** until the hand grips, then let go: closing harder only heats the small servo. The hands keep their grip while walking and during an emergency stop. Objects up to 30 mm wide and about 50 g. |
 | **Speak** | Preset phrases or your own text (spoken offline) |
 | **Silence** | Mutes the alarm sound for 60 s. During a smoke or heat emergency it also *acknowledges* the alarm, which lets you drive the robot away. |
 | Keyboard (PC) | Arrows / W A S D to walk, Space = stop, Esc = emergency stop |

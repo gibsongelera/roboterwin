@@ -10,6 +10,7 @@ from lib import *  # noqa: F401,F403
 import legs as L
 import torso as T
 import headarm as H
+import armhand as A
 
 SERVO = "#222222"
 HORN = "#c8c8c8"
@@ -99,18 +100,36 @@ def _head(yaw):
     return [s.rotate(bd.Axis((0, NECK_Y, 0), (0, 0, 1)), yaw) for s in parts]
 
 
-def _arms(left, right):
-    ax = bd.Axis((SHB_X1, 0, Z_SH), (1, 0, 0))
-    arm = [_p(H.arm_robot(), "arm_L", H.ARM_COLOR), _p(T.F_SHL * mg90s_horn(), "arm_horn_L", HORN)]
-    out = [s.rotate(ax, left) for s in arm]
-    for s in arm:
-        r = s.rotate(ax, right).rotate(bd.Axis.Z, 180)
-        r.label = s.label.replace("_L", "_R")
-        out.append(r)
+def arm_groups():
+    """Left arm at home angles, closed jaw: (upper, fore, jaw) groups of labelled parts."""
+    upper = [_p(A.upper_arm_robot(), "upper_arm", A.ARM_COLOR),
+             _p(T.F_SHL * bd.Rot(0, 0, 45) * mg90s_horn(), "shoulder_horn", HORN),
+             _p(A.F_EL * sg90_body(), "elbow_servo", SERVO)]
+    fore = [_p(A.forearm_robot(), "forearm", A.ARM_COLOR),
+            _p(A.elbow_cap_robot(), "elbow_cap", A.JAW_COLOR),
+            _p(A.F_EL * sg90_horn(), "elbow_horn", HORN),
+            _p(A.F_GR * sg90_body(), "gripper_servo", SERVO)]
+    jaw = [_p(A.jaw_robot(), "jaw", A.JAW_COLOR),
+           _p(A.F_GR * bd.Rot(0, 0, 90) * sg90_horn(arms=(1,)), "gripper_horn", HORN)]
+    return upper, fore, jaw
+
+
+def _arm(lift, bend, jaw_open, side):
+    """Posed arm: lift and bend in degrees (+ = forward/up), jaw_open = jaw angle (0 closed)."""
+    upper, fore, jaw = arm_groups()
+    fore = fore + [s.rotate(A.AX_JAW, jaw_open) for s in jaw]
+    parts = [s.rotate(A.AX_SH, lift) for s in upper + [s.rotate(A.AX_EL, bend) for s in fore]]
+    out = []
+    for s in parts:
+        m = s.mirror(bd.Plane.YZ) if side == "R" else s
+        m.label, m.color = f"{s.label}_{side}", s.color
+        out.append(m)
     return out
 
 
-def robot(hip=0.0, knee=0.0, ankle=0.0, head=0.0, arm=0.0, right_sign=1.0):
+def robot(hip=0.0, knee=0.0, ankle=0.0, head=0.0, arm=0.0, right_sign=1.0, elbow=(0.0, 0.0),
+          jaw=(JAW_HOME, JAW_HOME)):
+    """arm = left shoulder lift (right = right_sign * arm); elbow and jaw are (left, right) angles."""
     parts = [_p(T.pelvis_robot(), "pelvis", T.BODY_COLOR),
              _p(T.deck_lower_robot(), "deck_lower", T.DECK_COLOR),
              _p(T.deck_upper_robot(), "deck_upper", T.DECK_COLOR),
@@ -126,7 +145,7 @@ def robot(hip=0.0, knee=0.0, ankle=0.0, head=0.0, arm=0.0, right_sign=1.0):
         m.label, m.color = s.label, s.color
         parts.append(m)
     parts += _head(head)
-    parts += _arms(arm, right_sign * arm)
+    parts += _arm(arm, elbow[0], jaw[0], "L") + _arm(right_sign * arm, elbow[1], jaw[1], "R")
     return bd.Compound(children=parts, label="erwin_robot")
 
 
@@ -142,28 +161,38 @@ def robot_home():
 @model
 def robot_limits_a():
     """Every joint at its +limit (left), -limit (right)."""
-    return robot(RANGE["hip"], RANGE["knee"], RANGE["ankle"], RANGE["head"], RANGE["arm"], right_sign=-1)
+    return robot(RANGE["hip"], RANGE["knee"], RANGE["ankle"], RANGE["head"], RANGE["arm"], right_sign=-1,
+                 elbow=ELBOW[::-1], jaw=JAW[::-1])
 
 
 @model
 def robot_limits_b():
     """Every joint at its -limit (left), +limit (right)."""
-    return robot(-RANGE["hip"], -RANGE["knee"], -RANGE["ankle"], -RANGE["head"], -RANGE["arm"], right_sign=-1)
+    return robot(-RANGE["hip"], -RANGE["knee"], -RANGE["ankle"], -RANGE["head"], -RANGE["arm"], right_sign=-1,
+                 elbow=ELBOW, jaw=JAW)
 
 
 @model
 def robot_limits_c():
     """Hip and knee in opposite directions (crouch / kick), ankles opposite."""
-    return robot(RANGE["hip"], -RANGE["knee"], RANGE["ankle"], RANGE["head"], -RANGE["arm"], right_sign=-1)
+    return robot(RANGE["hip"], -RANGE["knee"], RANGE["ankle"], RANGE["head"], -RANGE["arm"], right_sign=-1,
+                 elbow=ELBOW[::-1], jaw=JAW)
 
 
 @model
 def robot_limits_d():
-    return robot(-RANGE["hip"], RANGE["knee"], -RANGE["ankle"], -RANGE["head"], RANGE["arm"], right_sign=-1)
+    return robot(-RANGE["hip"], RANGE["knee"], -RANGE["ankle"], -RANGE["head"], RANGE["arm"], right_sign=-1,
+                 elbow=ELBOW, jaw=JAW[::-1])
+
+
+@model
+def robot_reach():
+    """Showcase: left arm reaching forward with an open hand, right arm bent with a 30 mm ball held."""
+    return robot(arm=45, right_sign=0.6, elbow=(40, 75), jaw=(45, 22))
 
 
 if __name__ == "__main__":
-    for m in (robot_home, robot_limits_a, robot_limits_b, robot_limits_c, robot_limits_d):
+    for m in (robot_home, robot_limits_a, robot_limits_b, robot_limits_c, robot_limits_d, robot_reach):
         h = m()
         bb = h.shape.bounding_box()
         print(m.__name__, "size", [round(v, 1) for v in bb.size], "z", round(bb.min.Z, 2), round(bb.max.Z, 2))

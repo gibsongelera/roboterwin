@@ -62,6 +62,10 @@ def handle_command(robot, client_id, msg):
             return "Unknown mode"
     elif kind == "head":
         robot.set_head(_num(msg.get("pos")))
+    elif kind == "arm":
+        limits = {"lift": (-90.0, 90.0), "bend": (-90.0, 90.0), "grip": (0.0, 100.0)}
+        return robot.set_arm(str(msg.get("side")), **{
+            key: _num(msg[key], None, *limits[key]) for key in limits if key in msg})
     elif kind == "gesture":
         return robot.gesture(str(msg.get("name", "")))
     elif kind == "say":

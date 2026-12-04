@@ -10,7 +10,8 @@
   },
   "servo_types": {
     "MG996R": {"min_us": 500, "max_us": 2500, "range_deg": 180},
-    "MG90S":  {"min_us": 500, "max_us": 2400, "range_deg": 180}
+    "MG90S":  {"min_us": 500, "max_us": 2400, "range_deg": 180},
+    "SG90":   {"min_us": 500, "max_us": 2400, "range_deg": 180}
   },
   "servos": {
     "R_HIP":   {"channel": 0, "type": "MG996R", "home": 90, "min": 30, "max": 150, "invert": false, "trim": 0},
@@ -21,7 +22,11 @@
     "L_ANKLE": {"channel": 5, "type": "MG996R", "home": 90, "min": 60, "max": 120, "invert": false, "trim": 0},
     "HEAD":    {"channel": 6, "type": "MG90S",  "home": 90, "min": 30, "max": 150, "invert": false, "trim": 0},
     "R_ARM":   {"channel": 7, "type": "MG90S",  "home": 90, "min": 10, "max": 170, "invert": false, "trim": 0},
-    "L_ARM":   {"channel": 8, "type": "MG90S",  "home": 90, "min": 10, "max": 170, "invert": true,  "trim": 0}
+    "L_ARM":   {"channel": 8, "type": "MG90S",  "home": 90, "min": 10, "max": 170, "invert": true,  "trim": 0},
+    "R_ELBOW": {"channel": 9, "type": "SG90",   "home": 90, "min": 5,  "max": 110, "invert": true,  "trim": 0},
+    "L_ELBOW": {"channel": 10, "type": "SG90",  "home": 90, "min": 70, "max": 175, "invert": false, "trim": 0},
+    "R_GRIP":  {"channel": 11, "type": "SG90",  "home": 90, "min": 55, "max": 125, "invert": true,  "trim": 0},
+    "L_GRIP":  {"channel": 12, "type": "SG90",  "home": 90, "min": 55, "max": 125, "invert": false, "trim": 0}
   },
   "motion": {
     "step_ms": 320,

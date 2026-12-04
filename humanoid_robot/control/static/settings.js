@@ -87,7 +87,15 @@
       var invCell = el("td");
       var inv = el("input", { type: "checkbox", "aria-label": name + " invert" });
       inv.checked = cfg.invert;
-      inv.addEventListener("change", function () { cfg.invert = inv.checked; apply(false); });
+      var limits = {};
+      inv.addEventListener("change", function () {
+        cfg.invert = inv.checked;
+        // the same movement now lies on the other side of home, so the limits swap sides too
+        var min = Math.max(0, 2 * cfg.home - cfg.max), max = Math.min(180, 2 * cfg.home - cfg.min);
+        cfg.min = limits.min.value = min;
+        cfg.max = limits.max.value = max;
+        apply(false);
+      });
       invCell.appendChild(inv);
       tr.appendChild(invCell);
 
@@ -96,6 +104,7 @@
         var input = el("input", { type: "number", min: "0", max: "180", step: "1", value: String(cfg[key]),
                                   "aria-label": name + " " + key });
         input.addEventListener("change", function () { cfg[key] = parseFloat(input.value); });
+        limits[key] = input;
         cell.appendChild(input);
         tr.appendChild(cell);
       });

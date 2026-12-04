@@ -3,6 +3,9 @@
 Runs in its own thread at 50 Hz. Poses move smoothly between keyframes
 (cosine easing) and ServoController adds a hard speed limit on top.
 
+The phone can also set the head, arms and hands directly (set_head, set_manual). Those stay put
+while walking and during gestures, unless the gesture itself moves that joint.
+
 Stopping rules:
 * "stop"   - interrupts a step immediately and returns to the home pose.
 * freeze() - software emergency stop: holds the current pose exactly
@@ -21,6 +24,7 @@ log = logging.getLogger(__name__)
 
 TICK_S = 0.02
 MAX_OFFSET = 90.0
+MANUAL_DEG_PER_S = 90.0     # calm arm moves: nothing is flung, and small servos draw less current
 WALK_GAITS = {"forward": "walk_forward", "backward": "walk_backward",
               "left": "turn_left", "right": "turn_right"}
 DEFAULT_LIBRARY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gaits.json")
@@ -108,11 +112,15 @@ class MotionEngine(threading.Thread):
         self._frame = 0
         self._gesture = deque()
         self._gesture_name = None
-        self._gesture_has_head = False
+        self._gesture_joints = frozenset()
         self._holding = False
         self._request = ("stop", 0.0)
         self._frozen = False
         self._head = 0.0
+        self._manual = {}          # joint -> wanted offset, set from the phone
+        self._manual_now = {}      # joint -> offset right now (moves calmly toward the wanted one)
+        self._last_tick = None
+        self._out = dict(self.home)
 
     def configure(self, motion_cfg):
         with self._lock:
@@ -144,7 +152,7 @@ class MotionEngine(threading.Thread):
                 return False
             self._gesture = deque(frames)
             self._gesture_name = name
-            self._gesture_has_head = any("HEAD" in pose for pose, _ms, _hold in frames)
+            self._gesture_joints = frozenset(name for pose, _ms, _hold in frames for name in pose)
             self._holding = False
             self._seg_dur = 0.0  # start on the next tick
             return True
@@ -154,9 +162,32 @@ class MotionEngine(threading.Thread):
         with self._lock:
             self._head = max(-1.0, min(1.0, position)) * self.head_range
 
+    def set_manual(self, offsets):
+        """Hold joints at offsets (degrees) until told otherwise. Ignored during an emergency stop."""
+        with self._lock:
+            if self._frozen:
+                return False
+            for name, offset in offsets.items():
+                if name in self.home:
+                    self._manual[name] = max(-MAX_OFFSET, min(MAX_OFFSET, float(offset)))
+            return True
+
+    def manual(self):
+        with self._lock:
+            return dict(self._manual)
+
+    def clear_manual(self):
+        """Forget the arm and hand positions (the servos were relaxed or sent home)."""
+        with self._lock:
+            for name in self._manual:
+                self._out[name] = self._pose.get(name, 0.0)
+            self._manual.clear()
+            self._manual_now.clear()
+
     def freeze(self):
         with self._lock:
             self._frozen = True
+            self._manual = dict(self._manual_now)     # do not finish a half-done arm move later
             self._gait = None
             self._gesture.clear()
             self._gesture_name = None
@@ -194,8 +225,10 @@ class MotionEngine(threading.Thread):
     def tick(self, now):
         """Advance the motion and return the desired pose (joint -> offset)."""
         with self._lock:
+            dt = 0.0 if self._last_tick is None else max(0.0, min(0.1, now - self._last_tick))
+            self._last_tick = now
             if self._frozen:
-                return dict(self._pose)
+                return dict(self._out)      # exactly what the servos hold, head and hands included
             if self._seg_dur > 0:
                 t = (now - self._seg_start) / self._seg_dur
                 self._pose = blend(self._seg_from, self._seg_to, ease(t))
@@ -205,8 +238,17 @@ class MotionEngine(threading.Thread):
             if done:
                 self._next_segment(now)
             pose = dict(self._pose)
-            if "HEAD" in pose and not (self._gesture_name and self._gesture_has_head):
+            busy = self._gesture_joints if self._gesture_name else ()
+            if "HEAD" in pose and "HEAD" not in busy:
                 pose["HEAD"] = pose["HEAD"] + self._head
+            step = MANUAL_DEG_PER_S * dt
+            for name, want in self._manual.items():
+                at = self._manual_now.get(name, 0.0)
+                at += max(-step, min(step, want - at))
+                self._manual_now[name] = at
+                if name not in busy and (at or want):
+                    pose[name] = at         # replaces the arm swing of the gait
+            self._out = dict(pose)
             return pose
 
     def _next_segment(self, now):

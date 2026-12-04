@@ -212,6 +212,59 @@ def mg90s_horn_recess(z_face, depth_dir):
     return r
 
 
+# ------------------------------------------------------------------ SG90
+def xz_poly(points, y0, y1):
+    """Prism along Y from a polygon given as (x, z) points."""
+    f = bd.Plane.XZ * bd.Polygon(*points)
+    return bd.Pos(0, y0, 0) * bd.extrude(f, y1 - y0, dir=(0, 1, 0))
+
+
+def sg90_pocket():
+    """Pocket for an SG90 in the S9-style frame (wing seat z=0, shaft +z): body, wing pilots and a
+    cable chamber at both ends (the cable end is not assumed). Opens toward +z, prints that way up."""
+    d = SG_DEPTH
+    c = box(SG_CUT_X0, SG_CUT_X1, -SG_CUT_Y, SG_CUT_Y, -d, 1)
+    for xa, xb in ((SG_CUT_X0 + 0.1, SG_CUT_X0 - 3.5), (SG_CUT_X1 - 0.1, SG_CUT_X1 + 4.0)):
+        run = abs(xb - xa)
+        c += xz_poly([(xa, -d), (xb, -d), (xb, -d + 5.5), (xa, -d + 5.5 + run)], -5.0, 5.0)
+    for hx in SG_HOLE_X:
+        c += cyl(M2_PILOT, -7.5, 1, x=hx)
+    return c
+
+
+def sg90_horn_slot(z_face, depth_dir, arms=(1, -1)):
+    """Tapered recess for an SG90 single (arms=(1,)) or double horn lying along x."""
+    z0, z1 = sorted((z_face - depth_dir * 0.01, z_face + depth_dir * SG_HORN_RECESS))
+    hub, tip = SG_HORN_HUB + CLEARANCE, SG_HORN_TIP + CLEARANCE
+    xt = (SG_HORN_L + CLEARANCE) / 2 - tip / 2
+    r = None
+    for s in arms:
+        h = hull_plate(z0, z1, [(0, 0, hub / 2), (s * xt, 0, tip / 2)], [])
+        r = h if r is None else r + h
+    return r
+
+
+def sg90_body():
+    """SG90 envelope (largest measured values), wing seat at z=0."""
+    cx = SG_L / 2 - SG_SHAFT_END
+    z0 = -SG_WING_Z
+    b = box(-SG_SHAFT_END, SG_L - SG_SHAFT_END, -SG_W / 2, SG_W / 2, z0, z0 + SG_H)
+    b += box(cx - SG_WING_SPAN / 2, cx + SG_WING_SPAN / 2, -SG_W / 2, SG_W / 2, 0, SG_WING_T)
+    b += cyl(SG_BOSS_D, z0 + SG_H - 0.01, z0 + SG_H + SG_BOSS_H) & \
+        box(-SG_SHAFT_END, 20, -SG_W / 2, SG_W / 2, 0, 20)
+    b += cyl(4.9, z0 + SG_H + SG_BOSS_H - 0.01, z0 + SG_H + SG_BOSS_H + SG_SPLINE_H)
+    return b
+
+
+def sg90_horn(arms=(1, -1)):
+    z1 = SG_HORN_FACE
+    h = cyl(SG_HORN_HUB, z1 - 3.4, z1)
+    xt = SG_HORN_L / 2 - SG_HORN_TIP / 2
+    for s in arms:
+        h += hull_plate(z1 - 1.5, z1, [(0, 0, SG_HORN_HUB / 2), (s * xt, 0, SG_HORN_TIP / 2)], [])
+    return h - cyl(5.0, z1 - 4, SG_H - SG_WING_Z + SG_BOSS_H + SG_SPLINE_H + 0.05)
+
+
 def tag(part, label, color):
     part.label = label
     part.color = color

@@ -80,6 +80,28 @@
       </div>
     </section>
 
+    <section class="card" aria-label="Arms and hands">
+      <h2>Arms and hands</h2>
+      <div class="arms">
+        <fieldset class="arm" data-arm="L">
+          <legend>Robot's left</legend>
+          <label>Lift <output></output><input type="range" data-part="lift" min="-20" max="80" step="1" value="0"></label>
+          <label>Bend elbow <output></output><input type="range" data-part="bend" min="0" max="85" step="1" value="0"></label>
+          <label>Grip <output></output><input type="range" data-part="grip" min="0" max="100" step="1" value="50"></label>
+          <div class="grip-buttons"><button type="button" data-grip="-1">Open</button><button type="button" data-grip="1">Close</button></div>
+        </fieldset>
+        <fieldset class="arm" data-arm="R">
+          <legend>Robot's right</legend>
+          <label>Lift <output></output><input type="range" data-part="lift" min="-20" max="80" step="1" value="0"></label>
+          <label>Bend elbow <output></output><input type="range" data-part="bend" min="0" max="85" step="1" value="0"></label>
+          <label>Grip <output></output><input type="range" data-part="grip" min="0" max="100" step="1" value="50"></label>
+          <div class="grip-buttons"><button type="button" data-grip="-1">Open</button><button type="button" data-grip="1">Close</button></div>
+        </fieldset>
+      </div>
+      <div class="row"><button id="arms-down" class="small">Arms down (keep holding)</button></div>
+      <p class="note">Hold Close until the hand grips, then let go. Closing harder only heats the small servo.</p>
+    </section>
+
     <section class="card" aria-label="Sensors">
       <h2>Sensors</h2>
       <div class="tiles">

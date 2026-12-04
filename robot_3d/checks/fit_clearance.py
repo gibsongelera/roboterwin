@@ -18,6 +18,7 @@ from lib import *  # noqa: E402,F401,F403
 import legs as L  # noqa: E402
 import torso as T  # noqa: E402
 import headarm as H  # noqa: E402
+import armhand as A  # noqa: E402
 
 LO, HI = C2 - 0.01, C2 + 0.01   # C2 = CLEARANCE / 2 from spec.py (0.25)
 
@@ -67,6 +68,25 @@ def mg90s_cross_horn(F):
     return env
 
 
+def sg90_body_env(F):
+    cx = (SG_CUT_X0 + SG_CUT_X1) / 2          # above the cable chambers
+    return lambda g: F * box(cx - SG_L / 2 - g, cx + SG_L / 2 + g, -SG_W / 2 - g, SG_W / 2 + g, -7.5, -0.5)
+
+
+def sg90_horn_env(F, arms):
+    zf = SG_HORN_FACE - SG_HORN_RECESS
+    xt = SG_HORN_L / 2 - SG_HORN_TIP / 2
+
+    def env(g):
+        r = None
+        for a in arms:
+            h = hull_plate(zf + 0.1, zf + SG_HORN_RECESS - 0.1,
+                           [(0, 0, SG_HORN_HUB / 2 + g), (a * xt, 0, SG_HORN_TIP / 2 + g)], [])
+            r = h if r is None else r + h
+        return F * r
+    return env
+
+
 def wall_hole(d, x, z, y0, y1):
     return lambda g: cyly(d + 2 * g, y0, y1, x=x, z=z)
 
@@ -81,7 +101,7 @@ def fits():
     foot, fidl = L.foot_robot(), L.foot_idler_robot()
     pelvis, front, back = T.pelvis_robot(), T.torso_front_robot(), T.torso_back_robot()
     dlo, dhi, shp, shb = T.deck_lower_robot(), T.deck_upper_robot(), T.shoulder_plate_robot(), T.shoulder_bracket_robot()
-    head, arm = H.head_shell_robot(), H.arm_robot()
+    head, uarm, farm, jaw = H.head_shell_robot(), A.upper_arm_robot(), A.forearm_robot(), A.jaw_robot()
     I = bd.Location()
     yb0, yb1 = TORSO_Y - SHELL_T + 0.1, TORSO_Y - 0.1
     yf0, yf1 = -TORSO_Y + 0.1, -TORSO_Y + SHELL_T - 0.1
@@ -102,7 +122,13 @@ def fits():
         ("MG90S neck cut-out (shoulder_plate)", shp, mg90s_cut(T.F_NECK, SHP_T)),
         ("MG90S shoulder cut-out (shoulder_bracket)", shb, mg90s_cut(T.F_SHL, S9_PLATE)),
         ("MG90S cross horn recess (head_shell)", head, mg90s_cross_horn(T.F_NECK)),
-        ("MG90S cross horn recess (arm)", arm, mg90s_cross_horn(T.F_SHL)),
+        ("MG90S cross horn recess (upper_arm)", uarm, mg90s_cross_horn(T.F_SHL * bd.Rot(0, 0, 45))),
+        ("SG90 elbow pocket (upper_arm)", uarm, sg90_body_env(A.F_EL)),
+        ("SG90 gripper pocket (forearm)", farm, sg90_body_env(A.F_GR)),
+        ("SG90 double horn slot (forearm)", farm, sg90_horn_env(A.F_EL, (1, -1))),
+        ("SG90 single horn slot (jaw)", jaw, sg90_horn_env(A.F_GR * bd.Rot(0, 0, 90), (1,))),
+        ("8 mm elbow pin hole (upper_arm)", uarm,
+         lambda g: A.F_EL * cyl(EPIN_D + 2 * g, -SG_DEPTH - UA_FLOOR + 0.1, -SG_DEPTH - 0.1)),
         ("4S battery pack tray (pelvis)", pelvis,
          lambda g: box(-PACK_X / 2 - g, PACK_X / 2 + g, -PACK_Y / 2 - g, PACK_Y / 2 + g, Z_PELVIS1 + 0.5, Z_PELVIS1 + 9.5)),
         ("40 mm speaker ring (head_shell)", head, lambda g: cyly(SPK_D + 2 * g, yi + 0.1, yi + 3.9, z=SPK_Z)),

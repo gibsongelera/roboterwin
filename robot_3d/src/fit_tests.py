@@ -1,4 +1,4 @@
-"""Print these two small parts FIRST. If your servos, horns and panel parts fit them, every
+"""Print these small parts FIRST. If your servos, horns and panel parts fit them, every
 robot part will fit, because the same code cuts the same features in the real parts.
 
 Check: cad model dfm "$ID" --process printing --technology fdm --build-volume 220x220x250
@@ -64,7 +64,20 @@ def fit_test_panel():
     return tag(p, "fit_test_panel", TEST_COLOR)
 
 
+@model
+def fit_test_arm():
+    """Real cuts of the new arm: SG90 pocket, double horn slot, single horn slot, elbow pin hole
+    (try it with a printed elbow_cap)."""
+    d = SG_DEPTH
+    c = box(-12.5, 24, -9.5, 9.5, -d - 2, 0) - sg90_pocket()
+    plate = box(-16, 27.5, 9.4, 42, -d - 2, -d + 2)
+    plate -= bd.Pos(5.75, 17.5, -d + 2) * sg90_horn_slot(0, -1)
+    plate -= bd.Pos(-9, 32, -d + 2) * sg90_horn_slot(0, -1, arms=(1,))
+    plate -= cyl(EPIN_D + CLEARANCE, -d - 3, -d + 3, x=18.5, y=32)
+    return tag(to_bed(c + plate), "fit_test_arm", TEST_COLOR)
+
+
 if __name__ == "__main__":
-    for m in (fit_test_servo, fit_test_panel):
+    for m in (fit_test_servo, fit_test_panel, fit_test_arm):
         h = m()
         print(m.__name__, [round(v, 1) for v in h.shape.bounding_box().size])

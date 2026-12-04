@@ -11,7 +11,7 @@ import build123d as bd  # noqa: F401
 from cad import model
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from spec import RANGE  # noqa: E402
+from spec import ELBOW, JAW, RANGE  # noqa: E402
 import assembly  # noqa: E402
 
 PATTERNS = {"a": (1, 1, 1, 1, 1), "b": (-1, -1, -1, -1, -1), "c": (1, -1, 1, 1, -1), "d": (-1, 1, -1, -1, 1)}
@@ -20,7 +20,8 @@ KEYS = ("hip", "knee", "ankle", "head", "arm")
 
 def pose(pattern, frac):
     s = PATTERNS[pattern]
-    return assembly.robot(*[s[i] * frac * RANGE[k] for i, k in enumerate(KEYS)], right_sign=-1)
+    return assembly.robot(*[s[i] * frac * RANGE[k] for i, k in enumerate(KEYS)], right_sign=-1,
+                          elbow=(frac * ELBOW[1], frac * ELBOW[0]), jaw=(frac * JAW[1], (1 - frac) * JAW[1]))
 
 
 @model

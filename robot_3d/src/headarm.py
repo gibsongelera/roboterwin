@@ -1,5 +1,5 @@
-"""Head (MG90S yaw, camera behind the LEFT eye, speaker behind the mouth grille) and arms
-(MG90S pitch, 130 mm long).
+"""Head: MG90S yaw, camera behind the LEFT eye, speaker behind the mouth grille.
+(The arms and hands are in armhand.py.)
 
 Check: cad model dfm "$ID" --process printing --technology fdm --build-volume 220x220x250
 """
@@ -8,10 +8,9 @@ from cad import model
 
 from lib import *  # noqa: F401,F403
 from legs import to_bed
-from torso import F_NECK, F_SHL, BODY_COLOR
+from torso import F_NECK
 
 HEAD_COLOR = "#e9e9e6"
-ARM_COLOR = "#3b6ea8"
 HZ0, HZ1 = HEAD_Z0, HEIGHT
 HY0, HY1 = -HEAD_D / 2, HEAD_D / 2 - HEAD_WALL         # shell; the lid closes the back
 HR = 12.0
@@ -79,20 +78,6 @@ def head_back_robot():
     return lid + lip
 
 
-def arm_robot():
-    """Left arm; the right arm is the same part turned 180 degrees about Z."""
-    z_top, z_bot = ARM_TOP, ARM_TOP - ARM_LEN
-    ze = Z_SH - 54.0
-    up = bd.make_hull((bd.Pos(0, Z_SH) * bd.Circle(14) + bd.Pos(0, ze) * bd.Circle(10)).edges())
-    lo = bd.make_hull((bd.Pos(0, ze) * bd.Circle(10.5) + bd.Pos(0, z_bot + (11.5 ** 2 - 2.0 ** 2) ** 0.5) * bd.Circle(11.5)).edges())
-    prof = bd.Plane.YZ * (up + lo)
-    a = bd.Pos(ARM_XI, 0, 0) * bd.extrude(prof, ARM_TH)
-    a -= box(ARM_XI - 1, ARM_XI + ARM_TH + 1, -2.0, 2.0, z_bot - 1, z_bot + 12)   # gripper slot
-    a -= F_SHL * mg90s_horn_recess(S9_HORN_ABOVE - S9_HORN_RECESS, +1)
-    assert abs((z_top - z_bot) - ARM_LEN) < 1e-6
-    return a
-
-
 @model
 def head_shell():
     """Print 1, face down. Two eye holes; camera behind the left eye; speaker grille."""
@@ -105,13 +90,7 @@ def head_back():
     return tag(to_bed(bd.Rot(-90, 0, 0) * head_back_robot()), "head_back", HEAD_COLOR)
 
 
-@model
-def arm():
-    """Print 2, outer face down. 130 mm arm on an MG90S horn."""
-    return tag(to_bed(bd.Rot(0, 90, 0) * arm_robot()), "arm", ARM_COLOR)
-
-
 if __name__ == "__main__":
-    for m in (head_shell, head_back, arm):
+    for m in (head_shell, head_back):
         h = m()
         print(m.__name__, [round(v, 1) for v in h.shape.bounding_box().size], round(h.shape.volume / 1000, 1), "cm3")

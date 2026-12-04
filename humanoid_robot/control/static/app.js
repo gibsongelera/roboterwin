@@ -156,6 +156,59 @@
   });
   $("head-center").addEventListener("click", function () { $("head").value = 0; send({ t: "head", pos: 0 }); });
 
+  // Arms and hands: sliders follow the robot, except while a finger is on them
+  var ARM_UNIT = { lift: "°", bend: "°", grip: "%" };
+  var armSliders = [];
+  Array.prototype.forEach.call(document.querySelectorAll("[data-arm]"), function (box) {
+    var side = box.getAttribute("data-arm");
+    Array.prototype.forEach.call(box.querySelectorAll("[data-part]"), function (input) {
+      var s = { side: side, part: input.getAttribute("data-part"), input: input,
+                out: input.parentNode.querySelector("output"), timer: null, touched: 0 };
+      armSliders.push(s);
+      input.addEventListener("input", function () { moveArm(s, parseFloat(input.value)); });
+      showArm(s);
+    });
+    // Open / Close move the hand only while held, so it stops as soon as it grips
+    Array.prototype.forEach.call(box.querySelectorAll("[data-grip]"), function (btn) {
+      var dir = parseFloat(btn.getAttribute("data-grip")), repeat = null;
+      var grip = armSliders.filter(function (s) { return s.side === side && s.part === "grip"; })[0];
+      var step = function () { moveArm(grip, parseFloat(grip.input.value) + 4 * dir); };
+      var release = function () { clearInterval(repeat); repeat = null; btn.classList.remove("held"); };
+      btn.addEventListener("pointerdown", function (e) {
+        try { btn.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+        release();
+        btn.classList.add("held");
+        step();
+        repeat = setInterval(step, 100);
+        e.preventDefault();
+      });
+      ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach(function (n) { btn.addEventListener(n, release); });
+      btn.addEventListener("keydown", function (e) {
+        if (e.code === "Enter" || e.code === "Space") { step(); e.preventDefault(); e.stopPropagation(); }
+      });
+      document.addEventListener("visibilitychange", release);
+    });
+  });
+
+  function showArm(s) { s.out.textContent = s.input.value + ARM_UNIT[s.part]; }
+
+  function moveArm(s, value) {
+    s.input.value = value;             // the slider limits it to its own range
+    s.touched = Date.now();
+    showArm(s);
+    if (s.timer) return;
+    s.timer = setTimeout(function () {
+      s.timer = null;
+      var msg = { t: "arm", side: s.side };
+      msg[s.part] = parseFloat(s.input.value);
+      send(msg);
+    }, 80);
+  }
+
+  $("arms-down").addEventListener("click", function () {
+    armSliders.forEach(function (s) { if (s.part !== "grip") moveArm(s, 0); });
+  });
+
   // Video: only streams while switched on, to save Wi-Fi bandwidth and battery
   var videoOn = false;
   var videoPoll = null;
@@ -271,6 +324,14 @@
     $("estop").classList.toggle("latched", s.estop);
     $("reset").classList.toggle("hidden", !s.estop);
     $("note").textContent = s.note || (s.activity !== "idle" ? "Activity: " + s.activity : "");
+
+    if (s.arms) {
+      armSliders.forEach(function (a) {
+        if (Date.now() - a.touched < 1000) return;
+        a.input.value = s.arms[a.side][a.part];
+        showArm(a);
+      });
+    }
 
     if (!drive.timer) {
       $("drive-readout").textContent = s.motion === "stop" || s.motion === "freeze" ? "STOPPED" : s.motion.toUpperCase();

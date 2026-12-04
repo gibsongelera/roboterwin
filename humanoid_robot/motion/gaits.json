@@ -5,6 +5,8 @@
     "  HIP +   = leg swings forward      KNEE + = knee bends, foot lifts",
     "  ANKLE + = body rolls to the robot's RIGHT (weight onto the right foot); both ankles use the same sign",
     "  HEAD +  = head turns to the robot's LEFT     ARM + = arm raises forward/up",
+    "  ELBOW + = forearm bends forward/up                GRIP + = hand opens (-35 = closed, +35 = wide open)",
+    "Arms and hands set from the phone stay where they are; a gait or gesture moves them only if it lists them.",
     "Gaits loop forever while the joystick is held. Each frame takes motion.step_ms (scaled by speed).",
     "Gestures play once; each frame has its own 'ms'. 'hold': true keeps the last pose (used for rest).",
     "'derive' builds a gait from another one: 'negate' flips the sign of listed joints,",

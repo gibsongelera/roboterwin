@@ -103,6 +103,35 @@ S9_HOLE_X = (S9_L / 2 - S9_SHAFT_END - S9_HOLE_PITCH / 2, S9_L / 2 - S9_SHAFT_EN
 # horn outer face above the wing seat, i.e. above the plate face the wings rest on
 S9_HORN_ABOVE = S9_H - S9_WING_Z + S9_TURRET_H + S9_SPLINE_H + 0.5
 
+# ---------------------------------------------------------------- SG90 (4x: elbows, grippers)
+# Sources (max taken): kartchnb/openscad-servo-library (measured clone 22.62x12.38, wing 15.56),
+# yoshinari-nomura/coaji (23x12.6x22.5, wing 15.8, holes 27.8), phooky/gen5plotter (23x12.5x22.1,
+# wing 15.5, horn top 31.4, horn hub 7.1), robotalks/zupi (22.5x11.8x22.7, wing 15.9, cable 3.6x1.2
+# at 4.5 up), TimPhillip/3d-printing (12.5 wide), ledalert/cadmodel-sg90, lhartmann/HCAD,
+# diydan/hauntology (horn hub 7.3, tip 4.0).
+SG_L = 23.0
+SG_W = 12.6
+SG_H = 22.7
+SG_SHAFT_END = 6.0     # shaft centre to the near end face (5.75..6.3)
+SG_WING_Z = 15.9       # case bottom to wing underside (15.35..16.0)
+SG_WING_T = 2.5
+SG_WING_SPAN = 32.5
+SG_HOLE_PITCH = 27.8   # 27.0..28.3, the wing holes are open slots
+SG_BOSS_D = 12.6
+SG_BOSS_H = 4.5        # 4.0..5.0
+SG_SPLINE_H = 3.2
+SG_HORN_FACE = 15.0    # wing underside to the fitted horn's outer face (14.3..15.9): joints float +-1
+SG_HORN_HUB = 7.3
+SG_HORN_TIP = 4.5      # arm width at the tip (3.5..4.0 measured)
+SG_HORN_L = 35.5       # double-arm horn, tip to tip (single arm = half of it)
+SG_HORN_RECESS = 2.0
+SG_CABLE_GAP = 2.1     # room under the case: the 1.2 mm flat cable can pass below it
+SG_DEPTH = SG_WING_Z + SG_CABLE_GAP                      # 18.0 pocket depth below the wing seat
+SG_CUT_X0 = -SG_SHAFT_END
+SG_CUT_X1 = SG_L - SG_SHAFT_END + CLEARANCE
+SG_CUT_Y = SG_W / 2 + C2
+SG_HOLE_X = (SG_L / 2 - SG_SHAFT_END - SG_HOLE_PITCH / 2, SG_L / 2 - SG_SHAFT_END + SG_HOLE_PITCH / 2)
+
 # ---------------------------------------------------------------- other components
 PI_L, PI_W, PI_T = 85.0, 56.0, 1.4          # Raspberry Pi 3 (NopSCADlib RPI3)
 PI_HOLES = ((3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5))
@@ -164,8 +193,40 @@ Z_SH = 309.0                       # shoulder pitch axis
 SHB_X1 = TORSO_X - SHELL_T - CLEARANCE - S9_WING_T   # 74.4 outer face of shoulder bracket
 SHB_X0 = SHB_X1 - S9_PLATE
 ARM_XI = SHB_X1 + S9_HORN_ABOVE - S9_HORN_RECESS     # arm inner face (nominal)
-ARM_TH = 14.0
-ARM_TOP = Z_SH + 14.0
+
+# Arm: shoulder MG90S (lift) -> upper arm with the elbow SG90 (bend) -> forearm with the gripper
+# SG90 (pick). Left arm; both pitch axes run along X, the jaw turns about Y.
+HEAD_HALF = 16.5                   # half size of the shoulder end (MG90S cross horn turned 45 deg)
+ARM_TOP = Z_SH + HEAD_HALF         # 325.5
+ARM_TIP = ARM_TOP - ARM_LEN        # 195.5 fingertips, arm straight down
+Z_EL = 269.0                       # elbow pitch axis
+HP_T = 4.0                         # forearm plate on the elbow horn
+X_HP1 = ARM_XI + HP_T              # its face toward the servo
+X_EW = X_HP1 - SG_HORN_RECESS + SG_HORN_FACE             # 103.2 elbow servo wing seat
+UA_FLOOR = 3.0
+X_UA1 = X_EW + SG_DEPTH + UA_FLOOR                       # 124.2 upper arm outer face
+UA_HALF = 9.5                      # upper arm half depth (Y)
+UA_R = 13.0                        # elbow end radius
+EL_GAP = 1.2                       # air between upper arm and elbow cap (+-1 horn height float)
+X_FA1 = X_UA1 + EL_GAP             # 125.4 forearm outer face = elbow cap seat
+ECAP_T = 3.2
+EPIN_D = 8.0                       # elbow cap pin, turns in an 8.5 hole in the upper arm floor
+EPIN_L = 3.8
+FA_R = 14.5                        # elbow axis to the forearm's top face
+Z_FA1 = Z_EL - FA_R                # 254.5
+FA_TOPW = 7.2                      # forearm top wall (elbow cap screws)
+FA_WALL = 3.0
+Z_GR = Z_FA1 - FA_TOPW - SG_CUT_Y  # 240.75 jaw axis height
+Z_PALM = Z_GR - SG_CUT_Y - FA_WALL # 231.2
+Y_FB = 13.5                        # forearm back face (print bed)
+Y_GW = Y_FB - FA_WALL - SG_DEPTH   # -7.5 gripper servo wing seat (opens to the front)
+X_GR = 110.5                       # jaw axis
+Y_J1 = Y_GW - SG_HORN_FACE + SG_HORN_RECESS              # -20.5 jaw plate, side facing the servo
+JAW_T = 4.0
+Y_J0 = Y_J1 - JAW_T                # -24.5 jaw front face (print bed)
+Y_JB = 9.0                         # jaw finger reaches back to here: 16.5 mm wide grip
+GRIP_A = -7.5                      # grip plane, X relative to the jaw axis
+GRIP_GAP = 0.4                     # gap between the pads at jaw angle 0 (servos squeeze past it)
 
 HEAD_W, HEAD_D = 90.0, 80.0
 HEAD_Z0 = Z_SHP1 + S9_HORN_ABOVE - S9_HORN_RECESS    # head bottom face (nominal)
@@ -181,6 +242,9 @@ SPK_Z = HEAD_Z0 + 24.0
 
 # joint ranges the parts must clear (software limits from config/defaults.json, gaits.json)
 RANGE = {"hip": 60, "knee": 60, "ankle": 30, "head": 60, "arm": 80}
+ELBOW = (-20.0, 85.0)              # bend, + = forearm forward/up (home = 0 = straight)
+JAW = (0.0, 60.0)                  # jaw angle, 0 = closed, 25 = servo at 90 degrees (home)
+JAW_HOME = 25.0
 
 # printer: a common 220 x 220 x 250 bed
 BED = (220.0, 220.0, 250.0)
